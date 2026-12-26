@@ -1,0 +1,14 @@
+{
+  "name": "shutiao-project",
+  "version": "0.2.0",
+  "private": true,
+  "description": "SurfCore-centred companion bridge: shared conversation core, explicit voice replies and text-tagged voice memory for QQ private chat and an optional desktop-pet shell.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

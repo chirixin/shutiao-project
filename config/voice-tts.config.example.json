@@ -1,0 +1,22 @@
+{
+  "schema": "surfcore.voice-tts.config/1",
+  "enabled": true,
+  "mode": "explicit-only",
+  "provider": "gpt-sovits",
+  "rootDir": "C:\\path\\to\\GPT-SoVITS",
+  "pythonRelative": "runtime\\python.exe",
+  "apiScript": "api_v2.py",
+  "host": "127.0.0.1",
+  "port": 9880,
+  "autoStart": true,
+  "startupTimeoutMs": 90000,
+  "requestTimeoutMs": 120000,
+  "sendTimeoutMs": 120000,
+  "referenceAudio": "C:\\path\\to\\your-authorized-reference.wav",
+  "referenceText": "<transcript of the reference audio>",
+  "promptLang": "zh",
+  "textLang": "zh",
+  "speedFactor": 1.0,
+  "maxSpeechChars": 300,
+  "voiceLabel": "configured-voice"
+}

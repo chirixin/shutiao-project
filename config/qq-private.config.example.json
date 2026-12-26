@@ -1,0 +1,11 @@
+{
+  "wsUrl": "ws://127.0.0.1:3001",
+  "httpUrl": "http://127.0.0.1:3000",
+  "accessToken": "<YOUR_LOCAL_SNOWLUMA_ONEBOT_HTTP_TOKEN>",
+  "wsAccessToken": "<YOUR_LOCAL_SNOWLUMA_ONEBOT_WS_TOKEN>",
+  "ownerQQ": "<OWNER_QQ_NUMBER>",
+  "botQQ": "<BOT_QQ_NUMBER>",
+  "maxHistoryMessages": 16,
+  "maxReplyChars": 500,
+  "replyContext": ""
+}

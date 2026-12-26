@@ -1,0 +1,90 @@
+diff --git a/tools/extension-assembly.mjs b/tools/extension-assembly.mjs
+--- a/tools/extension-assembly.mjs
++++ b/tools/extension-assembly.mjs
+@@ -30,7 +30,7 @@
+ }
+ 
+ /** Resolver is read-only: status never imports code, creates directories or invokes a factory. */
+-export function createExtensionAssemblyResolver({ installer, dir, getKernel, invokeKernel, allowIngressReceipt, ingestRecognized, flowLibrary }) {
++export function createExtensionAssemblyResolver({ installer, dir, getKernel, invokeKernel, allowIngressReceipt, ingestRecognized, flowLibrary, complete }) {
+   const root = path.resolve(dir);
+   return row => {
+     if (!validExtensionEntry(row.assembly)) return null;
+@@ -52,7 +52,7 @@
+         mkdir(dataDir);
+         // No kernel/butler/receiver callback is handed to extension code.
+         // Constructor and module evaluation must be side-effect free; acquire resources in open.
+-        const options = {authority:structuredClone(ports.authority), manifestDigest:ports.manifestDigest, dataDir};
++        const options = {authority:structuredClone(ports.authority), manifestDigest:ports.manifestDigest, dataDir, ...(typeof complete === 'function' ? {complete} : {})};
+         // Existing packs may enumerate their three construction fields. Expose the new method by name.
+         if (flowLibrary) Object.defineProperty(options, 'listInformationFlows', {
+           value:() => flowLibrary.list().map(({id,name}) => ({id,name})),
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -67,6 +67,7 @@
+ import {openFlowLibrary, flowLabels} from './kernel/information-flows/library.js';
+ import { createExtensionAssemblyResolver } from './tools/extension-assembly.mjs';
+ import { createReflexModManagement } from './tools/reflex-mod-management.mjs';
++import { createLocalPetBridge } from './tools/local-pet-bridge.mjs';
+ 
+ export const name = 'surfcore';
+ export const inject = ['webServer'];
+@@ -682,6 +683,7 @@
+       ? nexusUi?.readPersonaBinding?.(kernel) : null)});
+   const extensionManagement = createExtensionManagement({installer:extensions,butler,
+     resolveAssembly:createExtensionAssemblyResolver({installer:extensions,flowLibrary:informationFlows,
++      complete:async request => getBrainControl().model.complete(request),
+       invokeKernel:abilities.invokeForModule,
+       ingestRecognized:(record,flow) => moduleKernelReady() && nexusUi?.readPersonaBinding?.(kernel)?.ingestRecognized?.(record,flow),
+       allowIngressReceipt:request => moduleKernelReady()
+@@ -723,6 +725,41 @@
+     installer:extensions,management:extensionManagement});
+   const attachedBrain = brainControl ??= createBrainControl({ dir: path.join(KERNEL_STATE_DIR, 'brain'),
+     hostModel: hostModels });
++  // local-user SurfPet compatibility: serve the old pet protocol in-process, backed by the new host brain.
++  const localPetBridge = createLocalPetBridge({
++    getBrainControl, version: '0.8.11-pre-release.1',
++    log: message => ctx.logger?.info?.(String(message)),
++  });
++  void localPetBridge.start().catch(error => ctx.logger?.warn?.('local pet bridge start failed: ' + String(error?.message ?? error)));
++  // local-user qq-private compatibility: opt-in kernel/orbit autostart after DSH loads SurfCore.
++  if (process.env.SURFCORE_AUTO_START !== '0') {
++    const autoStartFile = path.join(KERNEL_STATE_DIR, 'autostart.json');
++    let autoStartTries = 0, autoStartBusy = false, autoStartTimer = null;
++    const autoStartEnabled = (() => { try { return JSON.parse(fs.readFileSync(autoStartFile, 'utf8'))?.enabled === true; } catch { return false; } })();
++    if (autoStartEnabled) {
++      const tryAutoStart = async () => {
++        if (autoStartBusy || pendingStart || kernelRuntime?.started) return;
++        autoStartBusy = true;
++        try {
++          const evidence = extensionManagement.status();
++          if (!evidence.ok || !Array.isArray(evidence.packages)) return;
++          const orbit = evidence.packages.filter(row => typeof row.packId === 'string' && /^[a-f0-9]{64}$/.test(row.digest || '')).map(({packId,digest}) => ({packId,digest}));
++          if (!orbit.length) return;
++          const out = await startKernel(readKernelConfig(), nexusUi, orbit, false);
++          if (out?.ok || ['running','partial'].includes(out?.state)) {
++            ctx.logger?.info?.('surfcore: autostart kernel state=' + out.state);
++            if (autoStartTimer) clearInterval(autoStartTimer);
++          } else ctx.logger?.warn?.('surfcore: autostart kernel not started: ' + JSON.stringify(out?.error ?? out?.state));
++        } catch (error) { ctx.logger?.warn?.('surfcore: autostart error: ' + String(error?.message ?? error)); }
++        finally { autoStartBusy = false; autoStartTries += 1; if (autoStartTries >= 10 && autoStartTimer) clearInterval(autoStartTimer); }
++      };
++      autoStartTimer = setInterval(() => { void tryAutoStart(); }, 3500);
++      autoStartTimer.unref?.();
++      const kick = setTimeout(() => { void tryAutoStart(); }, 1200);
++      kick.unref?.();
++      if (typeof ctx.effect === 'function') ctx.effect(() => () => { clearInterval(autoStartTimer); clearTimeout(kick); });
++    }
++  }
+   const desktopNavigation = createButlerDetailNavigation();
+   const closeDesktop = process.platform === 'win32' && typeof ctx.effect === 'function'
+     ? startButlerDesktop({gate:butler,navigation:desktopNavigation,warn:message=>ctx.logger?.warn?.(message)}) : undefined;
+@@ -741,6 +778,7 @@
+       return butler.close();
+     });
+     if (!butlerClosed.ok) ctx.logger?.warn?.(`surfcore: ${butlerClosed.error.code}；请保留管家登记目录并检查写锁`);
++    await step('local-pet-bridge', () => localPetBridge.close());
+     const result = await step('kernel', () => stopKernel({ keepCatalog: false }));
+     if (result.ok && brainControl === attachedBrain) brainControl = null;
+     if (!result.ok) ctx.logger?.warn?.(`surfcore: ${result.error?.code || 'kernel.stop-failed'}；状态尚未保存，请检查状态目录`);

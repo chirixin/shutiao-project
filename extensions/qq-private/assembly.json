@@ -1,0 +1,5 @@
+{
+  "schema": "surfcore.extension-entry/1",
+  "factory": "createExtension",
+  "nativeEntries": ["qq.private.status"]
+}

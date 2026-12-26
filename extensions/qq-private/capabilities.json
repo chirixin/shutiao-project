@@ -1,0 +1,21 @@
+{
+  "schema": "surfcore.capabilities/2",
+  "gateScheme": "butler1-kernel2-module3",
+  "identity": {
+    "publisher": "local-user",
+    "name": "qq-private",
+    "version": "0.2.0"
+  },
+  "capabilities": [
+    {
+      "id": "qq.private.status",
+      "title": "查看 QQ 私聊连接状态",
+      "description": "只读返回本机 QQ 私聊外接模块的 SnowLuma 连接、登录和最近处理状态，不发送消息。",
+      "gate": {
+        "level": 3,
+        "reason": "只读取本模块的连接状态，不访问账号内容、不发消息、不改变外部状态"
+      },
+      "entries": ["qq.private.status.check"]
+    }
+  ]
+}
