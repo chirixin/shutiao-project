@@ -9,6 +9,6 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test tests/voice-intent.test.mjs tests/companion.test.mjs tests/repository-hygiene.test.mjs"
   }
 }
